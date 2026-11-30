@@ -8,5 +8,8 @@ version = "1.0.0"
 description = "Конвейер обработки корзины товаров из ЛР № 8"
 requires-python = ">=3.10"
 
+[project.scripts]
+shopping-cart-cli = "shoppingcartcli.cli:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
