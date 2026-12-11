@@ -6,11 +6,11 @@
 
 Консольная утилита для обработки корзины товаров по заданной категории, скидке и ставке налога. Сохраняет результат, показывает историю операций и выводит статистику корзины.
 
-[Репозиторий на GitHub](https://github.com/krimzzq/shoppingcart-cli) · [Отчёт о проверке](REPORT.md)
+[Репозиторий на GitHub](https://github.com/krimzzq/shoppingcart-cli) · [Отчёт ЛР № 10](REPORT.md) · [Отладка ЛР № 11](REPORT_DEBUGGING.md) · [Профилирование ЛР № 11](REPORT_PROFILING.md)
 
 ## Вариант и предметная область
 
-ЛР № 10 на базе предоставленного `laba8.py`. Предметная область — корзина покупок, задание `Closure_6`. По таблице ЛР № 8 это задание соответствует номерам 6 и 12, а внутри исходного файла индивидуальный номер не указан. Названный ранее вариант 9 соответствует `Closure_3`.
+Логирование и профилирование в ЛР № 11 выполнены на проекте корзины покупок (`Closure_6`) из ЛР № 10. Для индивидуального задания по отладке вариант 9 соответствует кулинарному конвейеру `Closure_3`. Исправленный скрипт находится в `examples/closure_3.py`.
 
 Сохранены три фабрики преобразований и `create_pipeline`, декораторы `log_calls`, `count_calls`, `retry`, класс `ShoppingCart` и класс `CheckoutPipeline`. Режимы CLI используют фабрики и классы из пакета.
 
@@ -28,18 +28,23 @@ shoppingcart-cli/
 ├── LICENSE
 ├── README.md
 ├── REPORT.md
+├── REPORT_DEBUGGING.md
+├── REPORT_PROFILING.md
 ├── main.py
 ├── pyproject.toml
 ├── requirements.txt
 ├── data/
 │   └── input.json
 ├── examples/
+│   ├── closure_3.py
 │   ├── config.json
-│   └── demo_usage.sh
+│   ├── demo_usage.sh
+│   └── profile_cart.py
 ├── src/shoppingcartcli/
 │   ├── __init__.py
 │   ├── cli.py
 │   ├── fileio.py
+│   ├── logger.py
 │   ├── analyzers/       # ShoppingCart, история, итог и статистика
 │   ├── decorators/      # журнал вызовов, счётчик и повторы
 │   ├── factories/       # категория, скидка, налог, композиция
@@ -48,6 +53,7 @@ shoppingcart-cli/
     ├── __init__.py
     ├── test_analyzers.py
     ├── test_cli.py
+    ├── test_closure_3.py
     ├── test_decorators.py
     ├── test_factories.py
     └── test_pipeline.py
@@ -109,7 +115,7 @@ $LASTEXITCODE
 | `-i`, `--input` | Путь, обязательный | Входной JSON в UTF-8 |
 | `-o`, `--output` | Путь, `data/output.json` или `data/output.csv` | Файл результата для `process` |
 | `-m`, `--mode` | `process`, `analyze`, `stats`. По умолчанию `process` | Режим работы |
-| `-v`, `--verbose` | Флаг, выключен | Промежуточные результаты |
+| `-v`, `--verbose` | Флаг, выключен | Сообщения уровня DEBUG в консоли |
 | `--category` | Строка, необязательный | Фильтр по точному совпадению категории |
 | `--percent` | Дробное число, необязательный | Скидка в процентах. Пример `10` для 10 % |
 | `--rate` | Дробное число, необязательный | Налог в долях единицы. Пример `0.2` для 20 % |
@@ -119,7 +125,7 @@ $LASTEXITCODE
 
 JSON-конфиг принимает ключи `mode`, `format`, `category`, `percent`, `rate`. Явно указанный аргумент CLI перекрывает соответствующее значение из конфига.
 
-Журнал дозаписывается в `data/app.log`. Коды выхода:
+Коды выхода
 
 | Код | Значение |
 | --- | --- |
@@ -127,6 +133,41 @@ JSON-конфиг принимает ключи `mode`, `format`, `category`, `p
 | `1` | Ошибка чтения, отсутствующий вход или папка вместо файла |
 | `2` | Ошибка записи или неправильное использование CLI |
 | `3` | Некорректный JSON, структура данных или конфиг |
+
+## Логирование
+
+Консольный обработчик пишет в `stderr`. По умолчанию видны `INFO` (загрузка, режим, итог), `WARNING` (например, пустой вход) и `ERROR` (например, ошибка чтения или записи). Флаг `-v` добавляет `DEBUG` с параметрами запуска и шагами обработки. Декоратор `log_calls` также использует `DEBUG`.
+
+Все уровни дозаписываются в `data/app.log` в UTF-8. Формат строки — `[YYYY-MM-DD HH:MM:SS] [LEVEL] сообщение`. При достижении 1 МиБ обработчик ротирует журнал и хранит до трёх предыдущих файлов.
+
+```powershell
+python main.py -i data/input.json -m process --percent 10
+python main.py -i data/input.json -m process --percent 10 -v
+Get-Content data/app.log -Tail 30 -Encoding UTF8
+```
+
+## Отладка
+
+Для показа ошибки маринования запустите приложенный к заданию исходник в Python Debugger в VS Code. Поставьте точку останова на строке 49 (`if i == 0`), запустите отладку и дождитесь теста 2. С помощью Step Over пройдите две итерации и посмотрите `i`, `ing` и `result` в Variables. При `i == 1` лук добавляется без соуса. Эту же проверку можно выполнить в `pdb` по [отчёту об отладке](REPORT_DEBUGGING.md).
+
+Запуск исправленной версии и её регрессионных тестов
+
+```shell
+python examples/closure_3.py
+python -m unittest tests.test_closure_3 -v
+```
+
+## Профилирование
+
+```shell
+python -m cProfile -s cumulative main.py -i data/input.json -m process --percent 10
+python -m cProfile -o data/process.prof main.py -i data/input.json -m process --percent 10
+python -m pstats data/process.prof
+python -m pip install -e .
+python -m examples.profile_cart
+```
+
+Воспроизводимый сценарий `examples/profile_cart.py` сравнивает `process`, `analyze` и `stats` через `timeit`, а также выводит 20 строк отчёта `cProfile` по режиму `process`. Размер входа, замеры и выводы приведены в [отчёте о профилировании](REPORT_PROFILING.md).
 
 ## Тесты
 

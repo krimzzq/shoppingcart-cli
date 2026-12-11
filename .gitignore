@@ -7,4 +7,6 @@ __pycache__/
 build/
 dist/
 /data/output.*
-/data/app.log
+/data/app.log*
+*.prof
+*.out
