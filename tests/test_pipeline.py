@@ -1,8 +1,6 @@
 """Проверяет порядок шагов и наблюдение за результатом конвейера."""
 
 import unittest
-from contextlib import redirect_stdout
-from io import StringIO
 
 from shoppingcartcli.factories import (
     create_discount_applier,
@@ -20,14 +18,13 @@ class CheckoutPipelineTests(unittest.TestCase):
     def test_steps_and_final_result(self) -> None:
         operations = [create_discount_applier(10), create_tax_calculator(0.2)]
         pipeline = CheckoutPipeline(operations)
-        output = StringIO()
-        with redirect_stdout(output):
+        with self.assertLogs("shoppingcartcli.pipeline.processor", "DEBUG") as logs:
             result = pipeline.process(self.items)
         self.assertEqual(result[0]["price"], 270.0)
         self.assertEqual(len(pipeline), 2)
         self.assertEqual(list(pipeline), operations)
-        self.assertIn("Шаг 1, apply_discount:", output.getvalue())
-        self.assertIn("Шаг 2, add_tax:", output.getvalue())
+        self.assertIn("Шаг 1, apply_discount:", logs.output[0])
+        self.assertIn("Шаг 2, add_tax:", logs.output[1])
 
     def test_step_callback(self) -> None:
         steps = []

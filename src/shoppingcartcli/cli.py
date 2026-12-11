@@ -1,12 +1,11 @@
 """Разбор аргументов и запуск операций над корзиной товаров."""
 
 import argparse
+import logging
 import math
 import sys
-from collections.abc import Callable
 from io import TextIOWrapper
 from pathlib import Path
-from typing import TextIO
 
 from . import CheckoutPipeline, ShoppingCart, __version__
 from .analyzers import order_total
@@ -23,11 +22,11 @@ from .fileio import (
     load_settings,
     same_path,
     save_data,
-    write_log,
 )
+from .logger import close_logging, setup_logging
 
 LOG_PATH = Path("data") / "app.log"
-Log = Callable[[str, str], None]
+logger = logging.getLogger(__name__)
 MODES = ("process", "analyze", "stats")
 FORMATS = ("json", "csv")
 
@@ -55,7 +54,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("-m", "--mode", choices=MODES,
                         help="режим работы (по умолчанию process)")
     parser.add_argument("-v", "--verbose", action="store_true",
-                        help="показывать промежуточные результаты")
+                        help="показывать сообщения уровня DEBUG")
     parser.add_argument("--category", type=str, metavar="КАТЕГОРИЯ",
                         help="оставить товары указанной категории")
     parser.add_argument("--percent", type=_finite, metavar="ПРОЦЕНТ",
@@ -116,16 +115,10 @@ def _guard_path(
         raise FileError(code, message)
 
 
-def _warn(log: Log, message: str) -> None:
-    print(f"Предупреждение: {message}", file=sys.stderr)
-    log("WARNING", message)
-
-
 def _process(
     data: list[Item],
     operations: list[Operation],
     args: argparse.Namespace,
-    log: Log,
 ) -> None:
     path = args.output or (Path("data") / f"output.{args.format}")
     protected = [args.input, LOG_PATH]
@@ -133,85 +126,68 @@ def _process(
         protected.append(args.config)
     _guard_path(path, protected, 2, "Результат совпадает с исходным файлом.")
 
-    def report(step: int, name: str, items: list[Item]) -> None:
-        log("INFO", f"Шаг {step}, {name}: {len(items)} товаров")
-        if args.verbose:
-            print(f"Шаг {step}, {name}: {items}")
-
-    result = CheckoutPipeline(operations).process(data, on_step=report)
+    result = CheckoutPipeline(operations).process(data)
     if any(not math.isfinite(item["price"]) for item in result):
         raise FileError(3, "После преобразования цена вышла за пределы числа.")
     save_data(path, result, args.format)
-    log("INFO", f"Сохранён файл: {path} ({len(result)} товаров)")
-    print(f"Сохранено в {path} ({len(result)} товаров).")
-    print(f"К оплате: {order_total(result):.2f} руб.")
+    logger.info("Сохранён файл: %s (%d товаров)", path, len(result))
+    logger.info("К оплате: %.2f руб.", order_total(result))
 
 
-def _cart(
-    data: list[Item], operations: list[Operation], verbose: bool, log: Log
-) -> ShoppingCart:
+def _cart(data: list[Item], operations: list[Operation]) -> ShoppingCart:
     cart = ShoppingCart(data)
     for step, operation in enumerate(operations, 1):
         cart(operation)
-        name = operation.__name__
-        log("INFO", f"Шаг {step}, {name}: {len(cart)} товаров")
-        if verbose:
-            print(f"Шаг {step}, {name}: {cart}")
+        logger.debug("Шаг %d, %s: %d товаров", step, operation.__name__, len(cart))
     return cart
 
 
-def _analyze(cart: ShoppingCart, log: Log) -> None:
+def _analyze(cart: ShoppingCart) -> None:
     history = cart.history()
-    print(cart)
-    print("История: " + (", ".join(history) or "операций нет"))
-    log("INFO", f"Выведена история корзины ({len(history)} операций)")
+    logger.info("%s", cart)
+    logger.info("История: %s", ", ".join(history) or "операций нет")
 
 
-def _stats(cart: ShoppingCart, log: Log) -> None:
+def _stats(cart: ShoppingCart) -> None:
     statistics = cart.statistics()
     for name, value in statistics.items():
-        print(f"{name}: {value:.2f}" if "руб." in name else f"{name}: {value}")
-    log("INFO", f"Выведена статистика ({len(statistics)} показателей)")
+        if "руб." in name:
+            logger.info("%s: %.2f", name, value)
+        else:
+            logger.info("%s: %s", name, value)
 
 
-def _run(args: argparse.Namespace, stream: TextIO) -> int:
-    def log(level: str, message: str) -> None:
-        write_log(stream, level, message)
-
-    log("INFO", f"Запуск shopping-cart-cli {__version__}")
-    log("INFO", f"Аргументы: {vars(args)}")
+def _run(args: argparse.Namespace) -> int:
+    logger.info("Запуск shopping-cart-cli %s", __version__)
     code = 0
     try:
         if args.config is not None:
             _guard_path(args.config, [LOG_PATH], 1, "Журнал указан как конфиг.")
         _settings(args)
-        if args.verbose:
-            print(f"Режим: {args.mode}. Вход: {args.input}")
-            print(f"Параметры: {vars(args)}")
+        logger.debug("Параметры: %s", vars(args))
         _guard_path(args.input, [LOG_PATH], 1, "Журнал указан как вход.")
         data, size, empty = load_data(args.input)
-        volume = f"{size} символов, {len(data)} товаров"
-        log("INFO", f"Загружен файл: {args.input} ({volume})")
+        logger.info("Загружен файл: %s (%d символов, %d товаров)",
+                    args.input, size, len(data))
         if empty:
-            _warn(log, "Файл пуст. Продолжаю с пустой корзиной.")
+            logger.warning("Файл пуст. Продолжаю с пустой корзиной.")
         operations = _operations(args)
-        log("INFO", f"Выбрано операций: {len(operations)}. Режим: {args.mode}")
+        logger.info("Выбрано операций: %d. Режим: %s", len(operations), args.mode)
         if not operations:
-            _warn(log, "Операции не заданы. Использую исходную корзину.")
+            logger.warning("Операции не заданы. Использую исходную корзину.")
 
         if args.mode == "process":
-            _process(data, operations, args, log)
+            _process(data, operations, args)
         else:
-            cart = _cart(data, operations, args.verbose, log)
+            cart = _cart(data, operations)
             if args.mode == "analyze":
-                _analyze(cart, log)
+                _analyze(cart)
             else:
-                _stats(cart, log)
+                _stats(cart)
     except FileError as error:
-        print(f"Ошибка: {error}", file=sys.stderr)
-        log("ERROR", str(error))
+        logger.error("%s", error)
         code = error.code
-    log("INFO", f"Завершение с кодом {code}")
+    logger.info("Завершение с кодом %d", code)
     return code
 
 
@@ -222,11 +198,11 @@ def main(argv: list[str] | None = None) -> int:
             stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     args = parse_args(argv)
     try:
-        LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
-        with LOG_PATH.open("a", encoding="utf-8",
-                           errors="backslashreplace") as stream:
-            return _run(args, stream)
+        app_logger = setup_logging(LOG_PATH, args.verbose)
     except OSError as error:
-        message = f"Не удалось записать журнал {LOG_PATH}: {error}"
-        print(message, file=sys.stderr)
+        logging.error("Не удалось открыть журнал %s: %s", LOG_PATH, error)
         return 2
+    try:
+        return _run(args)
+    finally:
+        close_logging(app_logger)

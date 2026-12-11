@@ -1,5 +1,6 @@
 """Логирование, подсчёт вызовов и повторные попытки."""
 
+import logging
 from collections.abc import Callable
 from functools import wraps
 from typing import ParamSpec, Protocol, TypeVar, cast
@@ -7,6 +8,7 @@ from typing import ParamSpec, Protocol, TypeVar, cast
 P = ParamSpec("P")
 R = TypeVar("R")
 R_co = TypeVar("R_co", covariant=True)
+logger = logging.getLogger(__name__)
 
 
 class CountedCallable(Protocol[P, R_co]):
@@ -19,16 +21,16 @@ class CountedCallable(Protocol[P, R_co]):
 
 
 def log_calls(func: Callable[P, R]) -> Callable[P, R]:
-    """Печатает имя, аргументы и результат вызова или текст исключения."""
+    """Записывает имя, аргументы, результат вызова или текст исключения."""
     @wraps(func)
     def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
-        print(f"[LOG] Вызов {func.__name__}: args={args!r}, kwargs={kwargs!r}")
+        logger.debug("Вызов %s: args=%r, kwargs=%r", func.__name__, args, kwargs)
         try:
             result = func(*args, **kwargs)
         except Exception as error:
-            print(f"[LOG] Ошибка: {error}")
+            logger.debug("Ошибка %s: %s", func.__name__, error)
             raise
-        print(f"[LOG] Результат: {result!r}")
+        logger.debug("Результат: %r", result)
         return result
 
     return wrapper

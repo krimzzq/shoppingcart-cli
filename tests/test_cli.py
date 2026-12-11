@@ -40,19 +40,22 @@ class CartCLITests(unittest.TestCase):
             "--rate", "0.2", "--percent", "10", "--category", "Продукты",
             "-o", str(output),
         ]
-        code, stdout, _ = self.run_cli(*options)
+        code, _, stderr = self.run_cli(*options)
         self.assertEqual(code, 0)
-        self.assertIn("270.00 руб.", stdout)
+        self.assertIn("[INFO] К оплате: 270.00 руб.", stderr)
+        self.assertNotIn("[DEBUG]", stderr)
         result = json.loads(output.read_text(encoding="utf-8"))
         self.assertEqual(result, [{**ITEM, "price": 270.0}])
         first_log = self.log.read_text(encoding="utf-8")
-        self.assertIn("Шаг 1, filter_category", first_log)
-        self.assertIn("Шаг 2, apply_discount", first_log)
-        self.assertIn("Шаг 3, add_tax", first_log)
-        self.assertEqual(self.run_cli(*options)[0], 0)
-        self.assertTrue(
-            self.log.read_text(encoding="utf-8").startswith(first_log)
-        )
+        self.assertIn("[DEBUG] Шаг 1, filter_category", first_log)
+        self.assertIn("[DEBUG] Шаг 2, apply_discount", first_log)
+        self.assertIn("[DEBUG] Шаг 3, add_tax", first_log)
+        code, _, stderr = self.run_cli(*options, "--verbose")
+        self.assertEqual(code, 0)
+        self.assertEqual(stderr.count("[DEBUG] Шаг 1, filter_category"), 1)
+        combined_log = self.log.read_text(encoding="utf-8")
+        self.assertTrue(combined_log.startswith(first_log))
+        self.assertEqual(combined_log.count("[DEBUG] Шаг 1, filter_category"), 2)
 
     def test_bad_json_and_wrong_price_return_three(self) -> None:
         for bad in ('[{"name":', json.dumps([{**ITEM, "price": True}])):

@@ -1,14 +1,13 @@
-"""Чтение входных товаров, запись результатов и журнал работы."""
+"""Чтение входных товаров и запись результатов."""
 
 import csv
 import json
 import math
 import stat
 from contextlib import suppress
-from datetime import datetime
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from typing import TextIO, cast
+from typing import cast
 
 from .factories import Item
 
@@ -139,11 +138,3 @@ def save_data(path: Path, items: list[Item], output_format: str) -> None:
         if temporary is not None:
             with suppress(OSError):
                 temporary.unlink(missing_ok=True)
-
-
-def write_log(stream: TextIO, level: str, message: str) -> None:
-    """Дозаписывает одну запись с меткой местного времени."""
-    stamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    safe = message.replace("\r", "\\r").replace("\n", "\\n")
-    stream.write(f"[{stamp}] [{level}] {safe}\n")
-    stream.flush()

@@ -1,8 +1,6 @@
 """Проверяет декораторы вызовов из исходной работы."""
 
 import unittest
-from contextlib import redirect_stdout
-from io import StringIO
 
 from shoppingcartcli.decorators import count_calls, log_calls, retry
 
@@ -10,17 +8,16 @@ from shoppingcartcli.decorators import count_calls, log_calls, retry
 class DecoratorTests(unittest.TestCase):
     """Проверяет лог, счётчик и повторные попытки."""
 
-    def test_log_calls_preserves_name_and_prints_result(self) -> None:
+    def test_log_calls_preserves_name_and_logs_result(self) -> None:
         @log_calls
         def double(price: int) -> int:
             return price * 2
 
-        output = StringIO()
-        with redirect_stdout(output):
+        with self.assertLogs("shoppingcartcli.decorators.tools", "DEBUG") as logs:
             self.assertEqual(double(5), 10)
         self.assertEqual(double.__name__, "double")
-        self.assertIn("double: args=(5,)", output.getvalue())
-        self.assertIn("Результат: 10", output.getvalue())
+        self.assertIn("double: args=(5,)", logs.output[0])
+        self.assertIn("Результат: 10", logs.output[1])
 
     def test_counter_includes_failed_calls(self) -> None:
         @count_calls
