@@ -10,6 +10,7 @@ requires-python = ">=3.10"
 
 [project.scripts]
 shopping-cart-cli = "shoppingcartcli.cli:main"
+recipe-cli = "recipe_cli.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

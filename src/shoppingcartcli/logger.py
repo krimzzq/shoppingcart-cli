@@ -19,7 +19,9 @@ def close_logging(logger: logging.Logger) -> None:
         handler.close()
 
 
-def setup_logging(log_file: Path, verbose: bool = False) -> logging.Logger:
+def setup_logging(
+    log_file: Path, verbose: bool = False, *, logger_name: str = LOGGER_NAME,
+) -> logging.Logger:
     """Настраивает консоль и UTF-8-журнал с дозаписью и ротацией."""
     log_file.parent.mkdir(parents=True, exist_ok=True)
     file_handler = RotatingFileHandler(
@@ -35,7 +37,7 @@ def setup_logging(log_file: Path, verbose: bool = False) -> logging.Logger:
     file_handler.setLevel(logging.DEBUG)
     file_handler.setFormatter(_FileFormatter(pattern, date_format))
 
-    logger = logging.getLogger(LOGGER_NAME)
+    logger = logging.getLogger(logger_name)
     close_logging(logger)
     logger.setLevel(logging.DEBUG)
     logger.propagate = False
