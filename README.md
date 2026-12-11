@@ -6,7 +6,20 @@
 
 Консольная утилита для обработки корзины товаров по заданной категории, скидке и ставке налога. Сохраняет результат, показывает историю операций и выводит статистику корзины.
 
-[Репозиторий на GitHub](https://github.com/krimzzq/shoppingcart-cli) · [Отчёт ЛР № 10](REPORT.md) · [Отладка ЛР № 11](REPORT_DEBUGGING.md) · [Профилирование ЛР № 11](REPORT_PROFILING.md)
+[Репозиторий на GitHub](https://github.com/krimzzq/shoppingcart-cli) · [Отчёт ЛР № 10](REPORT.md) · [Версия ЛР № 11](https://github.com/krimzzq/shoppingcart-cli/tree/05685b45d5237e24b9490c8125603e0b741e6a18) · [Покрытие ЛР № 12](REPORT_COVERAGE.md)
+
+## ЛР № 12. Кулинарный конвейер, вариант 9
+
+Варианту 9 соответствует `Closure_3`. Кулинарные фабрики, декораторы, класс `Recipe` и конвейер из исправленного примера ЛР № 11 находятся в `src/recipe_cli/`. Рядом доступна утилита корзины из ЛР № 10–11.
+
+```shell
+python -m pip install -e .
+python -m recipe_cli -i data/ingredients.json --thickness 2 --sauce соевый --temperature 180
+python -m recipe_cli -i data/ingredients.json -m analyze --temperature 180
+python -m recipe_cli -i data/ingredients.json -m stats --thickness 2 -v
+```
+
+Вход — JSON-массив строк в UTF-8. Операции выполняются в порядке «нарезка, маринование, нагрев». `process` выводит обработанные ингредиенты в JSON, `analyze` показывает рецепт и историю операций, `stats` выдаёт количество ингредиентов и шагов. Журнал пишется в `data/recipe.log`. Флаг `-v` показывает `DEBUG` в консоли. Коды завершения — `0` при успехе, `1` при ошибке чтения, `2` при неверных аргументах или ошибке открытия журнала и `3` при неверном JSON или его структуре.
 
 ## Вариант и предметная область
 
@@ -18,7 +31,7 @@
 
 Входной JSON подходит для списка словарей, потому что каждый товар хранит несколько полей разных типов: название, категорию и цену.
 
-## Структура проекта
+## Структура проекта корзины (ЛР № 10–11)
 
 ```text
 shoppingcart-cli/
@@ -169,14 +182,25 @@ python -m examples.profile_cart
 
 Воспроизводимый сценарий `examples/profile_cart.py` сравнивает `process`, `analyze` и `stats` через `timeit`, а также выводит 20 строк отчёта `cProfile` по режиму `process`. Размер входа, замеры и выводы приведены в [отчёте о профилировании](REPORT_PROFILING.md).
 
-## Тесты
+## Тестирование
 
 ```shell
-python -c "from shoppingcartcli.factories import create_category_filter"
-python -m unittest discover tests -v
+python -m pip install -r requirements.txt
+python -m pytest tests/ -v
+python -m pytest tests/recipe/ -v
 ```
 
-В тестах проверяются фабрики, декораторы, корзина и конвейер, а также файловые ошибки, приоритет параметров CLI и дозапись журнала. GitHub Actions запускает тесты на Linux и Windows при каждом push.
+Набор `tests/recipe/` проверяет фабрики на обычных и граничных данных, независимость замыканий, декораторы и `functools.wraps`, историю рецепта и порядок шагов конвейера. Тесты используют фикстуры, параметризацию, `pytest.raises` и проверки кодов выхода `0–3`. Общий прогон включает проверки корзины из предыдущих работ.
+
+## Покрытие кода
+
+```shell
+python -m coverage run -m pytest tests/ -v
+python -m coverage report
+python -m coverage html
+```
+
+Прошли 84 теста. Покрытие строк `recipe_cli` составило **100%**, общее покрытие `src/` — **95,9%**. Полный вывод и анализ пропущенных строк приведены в [отчёте ЛР № 12](REPORT_COVERAGE.md).
 
 ## Автор и группа
 
