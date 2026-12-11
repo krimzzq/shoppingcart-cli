@@ -14,3 +14,14 @@ recipe-cli = "recipe_cli.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["recipe_cli", "shoppingcartcli"]
+
+[tool.coverage.report]
+precision = 1
+show_missing = true

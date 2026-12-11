@@ -8,5 +8,10 @@ build/
 dist/
 /data/output.*
 /data/app.log*
+/data/recipe.log*
+/.coverage
+/.coverage.*
+/.pytest_cache/
+/htmlcov/
 *.prof
 *.out
