@@ -5,7 +5,7 @@
 
 Консольная утилита корзины покупок по заданию `Closure_6`. Она отбирает товары по категории, применяет скидку и налог, сохраняет результат и показывает историю или статистику корзины.
 
-[Отчёт ЛР № 10](REPORT.md) · [Отладка ЛР № 11](REPORT_DEBUGGING.md) · [Профилирование ЛР № 11](REPORT_PROFILING.md)
+[Отчёт ЛР № 10](REPORT.md) · [Отладка ЛР № 11](REPORT_DEBUGGING.md) · [Профилирование ЛР № 11](REPORT_PROFILING.md) · [Покрытие ЛР № 12](REPORT_COVERAGE.md)
 
 ## Запуск корзины
 
@@ -65,6 +65,24 @@ python -m examples.profile_cart
 ```
 
 В [отчёте](REPORT_PROFILING.md) приведены замеры `cProfile` и сравнение трёх режимов через `timeit` на 10 000 товаров.
+
+## Тестирование
+
+```shell
+python -m pip install -r requirements.txt
+python -m pytest tests/ -v
+```
+
+Тесты проверяют скидку, налог и фильтрацию, декораторы, корзину и конвейер. В `tests/conftest.py` находится фикстура с товарами, в `tests/test_factories.py` — параметризованные тесты, в `tests/test_edge_cases.py` — проверки исключений.
+
+## Покрытие кода
+
+```shell
+python -m coverage run -m pytest tests/ -v
+python -m coverage report
+```
+
+Локально прошли 60 тестовых случаев. Покрытие строк корзины составило **96,1%**. Область замера настроена в `pyproject.toml`, результаты по файлам есть в [отчёте](REPORT_COVERAGE.md).
 
 ## Автор и группа
 
