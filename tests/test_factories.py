@@ -2,12 +2,47 @@
 
 import unittest
 
+import pytest
+
 from shoppingcartcli.factories import (
     create_category_filter,
     create_discount_applier,
     create_pipeline,
     create_tax_calculator,
 )
+
+
+@pytest.mark.parametrize(
+    ("percent", "expected"), [(0, [100, 50]), (20, [80, 40]), (100, [0, 0])],
+)
+def test_discount_values(products, percent, expected):
+    assert [item["price"] for item in create_discount_applier(percent)(products)] == expected
+
+
+@pytest.mark.parametrize(
+    ("rate", "expected"), [(0, [100, 50]), (0.2, [120, 60]), (1, [200, 100])],
+)
+def test_tax_values(products, rate, expected):
+    assert [item["price"] for item in create_tax_calculator(rate)(products)] == expected
+
+
+@pytest.mark.parametrize(
+    ("category", "names"), [
+        ("Продукты", ["Чай"]),
+        ("Канцтовары", ["Тетрадь"]),
+        ("продукты", []),
+    ],
+)
+def test_category_values(products, category, names):
+    assert [item["name"] for item in create_category_filter(category)(products)] == names
+
+
+def test_factory_pipeline_passes_result_to_next_operation(products):
+    def only_at_full_price(items):
+        return [item for item in items if item["price"] == 100]
+
+    pipeline = create_pipeline([only_at_full_price, create_discount_applier(20)])
+    assert pipeline(products) == [{**products[0], "price": 80.0}]
 
 
 class FactoryTests(unittest.TestCase):
