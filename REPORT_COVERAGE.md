@@ -8,6 +8,9 @@
 python -m pip install -r requirements.txt
 python -m coverage run -m pytest tests/ -v
 python -m coverage report
+
+python3 -m cProfile -s cumulative main.py -i data/input.json > profile.out
+head -n 15 profile.out
 ```
 
 Прошли **60 тестовых случаев** и два `unittest`-подтеста. Покрытие строк составляет **96,1%** (365 из 380). Порог задания — 70%.
